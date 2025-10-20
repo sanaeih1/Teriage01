@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>اپلیکیشن تریاژ اضطراری</title>
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    <!-- Icons -->
+    <link rel="icon" type="image/png" sizes="192x192" href="tri.png">
+    <link rel="apple-touch-icon" href="tri.png">
+    <!-- Theme Color -->
+    <meta name="theme-color" content="#007bff">
+    <!-- iOS PWA -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="تریاژ اضطراری">
+    <!-- MS Tile -->
+    <meta name="msapplication-TileImage" content="tri.png">
+    <meta name="msapplication-TileColor" content="#007bff">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        body {
+            font-family: 'Vazir', Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #e9ecef;
+            direction: rtl;
+            overflow-x: hidden;
+        }
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background: #ffffff;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        }
+        h1, h2, h3 {
+            color: #2c3e50;
+            text-align: center;
+            margin: 10px 0;
+        }
+        .tab {
+            display: none;
+            max-height: 70vh;
+            overflow-y: auto;
+            padding: 10px;
+        }
+        .tab.active {
+            display: block;
+        }
+        .step {
+            margin: 15px 0;
+            padding: 20px;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            background: #f8f9fa;
+        }
+        button {
+            padding: 15px 35px;
+            margin: 10px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 20px;
+            font-weight: bold;
+            transition: background-color 0.3s;
+        }
+        .primary-btn {
+            background-color: #007bff;
+            color: white;
+        }
+        .primary-btn:hover {
+            background-color: #0056b3;
+        }
+        .back-btn {
+            background-color: #6c757d;
+            color: white;
+        }
+        .back-btn:hover {
+            background-color: #5a6268;
+        }
+        .install-btn {
+            background-color: #28a745;
+            color: white;
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 1000;
+            padding: 10px 20px;
+            font-size: 16px;
+        }
+        .install-btn.hidden {
+            display: none;
+        }
+        .result {
+            font-size: 22px;
+            font-weight: bold;
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .red { background-color: #dc3545; color: white; }
+        .yellow { background-color: #ffc107; color: black; }
+        .green { background-color: #28a745; color: white; }
+        .black { background-color: #343a40; color: white; }
+        .history-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            font-size: 16px;
+        }
+        .history-table th, .history-table td {
+            border: 1px solid #dee2e6;
+            padding: 12px;
+            text-align: right;
+        }
+        .history-table th {
+            background-color: #007bff;
+            color: white;
+        }
+        .training-content {
+            margin-top: 20px;
+            padding: 20px;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            background: #f8f9fa;
+        }
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border: 1px solid #ced4da;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+        .loading {
+            text-align: center;
+            font-size: 16px;
+            color: #007bff;
+            margin: 10px 0;
+        }
+        .map-container {
+            width: 100%;
+            height: 300px;
+            margin: 10px 0;
+            border: 1px solid #ced4da;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .map-container iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+        .counter {
+            font-size: 18px;
+            text-align: center;
+            margin: 10px 0;
+        }
+        @media (max-width: 600px) {
+            button {
+                width: 100%;
+                margin: 10px 0;
+            }
+            .container {
+                padding: 15px;
+            }
+            .map-container {
+                height: 200px;
+            }
+            .install-btn {
+                position: relative;
+                top: 0;
+                left: 0;
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <button id="installBtn" class="install-btn hidden">نصب اپلیکیشن</button>
+    <div class="container">
+        <h1>اپلیکیشن تریاژ اضطراری</h1>
+
+        <!-- Main Menu -->
+        <div id="mainMenu" class="tab active">
+            <h2>منوی اصلی</h2>
+            <button class="primary-btn" onclick="showTab('incidentDetails')">شروع تریاژ</button>
+            <button class="primary-btn" onclick="showTab('history'); displayHistory()">مشاهده تاریخچه</button>
+            <button class="primary-btn" onclick="showTab('training')">آموزش پروتکل‌ها</button>
+        </div>
+
+        <!-- Incident Details -->
+        <div id="incidentDetails" class="tab">
+            <h2>جزئیات حادثه</h2>
+            <input type="text" id="officerName" placeholder="نام مامور">
+            <input type="text" id="incidentType" placeholder="نوع حادثه (مثل تصادف، زلزله)">
+            <input type="text" id="location" placeholder="محل حادثه (لینک گوگل مپ یا آدرس)">
+            <button class="primary-btn" onclick="getLocation()">دریافت موقعیت از GPS</button>
+            <div id="locationLoading" class="loading" style="display: none;">در حال دریافت موقعیت...</div>
+            <div id="mapPreview" class="map-container" style="display: none;">
+                <iframe id="mapIframe"></iframe>
+            </div>
+            <input type="number" id="casualtyCount" placeholder="تعداد کل مصدومان">
+            <button class="primary-btn" onclick="proceedToCasualtyType()">ادامه به تریاژ مصدومان</button>
+            <button class="back-btn" onclick="showTab('mainMenu')">بازگشت</button>
+        </div>
+
+        <!-- Casualty Type Selection -->
+        <div id="casualtyType" class="tab">
+            <h2>نوع مصدوم</h2>
+            <div class="counter" id="casualtyCounter"></div>
+            <p>آیا مصدوم بزرگسال است یا کودک؟</p>
+            <button class="primary-btn" onclick="startTriage('START')">بزرگسال (START)</button>
+            <button class="primary-btn" onclick="startTriage('JumpSTART')">کودک (JumpSTART)</button>
+            <button class="back-btn" onclick="showTab('incidentDetails')">بازگشت</button>
+        </div>
+
+        <!-- START Triage Steps -->
+        <div id="startTriage" class="tab">
+            <h2>تریاژ START</h2>
+            <div class="counter" id="startCasualtyCounter"></div>
+            <div id="startStep1" class="step">
+                <h3>گام 1: ارزیابی تحرک</h3>
+                <p>آیا مصدوم می‌تواند راه برود؟</p>
+                <button class="primary-btn" onclick="handleSTARTStep1('yes')">بله</button>
+                <button class="primary-btn" onclick="handleSTARTStep1('no')">خیر</button>
+                <button class="back-btn" onclick="showTab('casualtyType')">بازگشت</button>
+            </div>
+            <div id="startStep2" class="step" style="display: none;">
+                <h3>گام 2: ارزیابی تنفس</h3>
+                <p>آیا مصدوم تنفس دارد؟</p>
+                <button class="primary-btn" onclick="handleSTARTStep2('breathing')">بله</button>
+                <button class="primary-btn" onclick="handleSTARTStep2('notBreathing')">خیر</button>
+                <button class="back-btn" onclick="backToStep('startStep1')">بازگشت</button>
+            </div>
+            <div id="startStep3" class="step" style="display: none;">
+                <h3>گام 3: نرخ تنفس</h3>
+                <p>نرخ تنفس مصدوم (تعداد تنفس در دقیقه):</p>
+                <input type="number" id="respirationRate" placeholder="تعداد تنفس در دقیقه">
+                <button class="primary-btn" onclick="handleSTARTStep3()">ادامه</button>
+                <button class="back-btn" onclick="backToStep('startStep2')">بازگشت</button>
+            </div>
+            <div id="startStep4" class="step" style="display: none;">
+                <h3>گام 4: ارزیابی گردش خون</h3>
+                <p>آیا نبض رادیال وجود دارد یا پر شدن مویرگی کمتر از 2 ثانیه است؟</p>
+                <button class="primary-btn" onclick="handleSTARTStep4('yes')">بله</button>
+                <button class="primary-btn" onclick="handleSTARTStep4('no')">خیر</button>
+                <button class="back-btn" onclick="backToStep('startStep3')">بازگشت</button>
+            </div>
+            <div id="startStep5" class="step" style="display: none;">
+                <h3>گام 5: ارزیابی وضعیت ذهنی</h3>
+                <p>آیا مصدوم می‌تواند دستورات ساده را دنبال کند؟</p>
+                <button class="primary-btn" onclick="handleSTARTStep5('yes')">بله</button>
+                <button class="primary-btn" onclick="handleSTARTStep5('no')">خیر</button>
+                <button class="back-btn" onclick="backToStep('startStep4')">بازگشت</button>
+            </div>
+            <div id="startResult" class="result" style="display: none;"></div>
+        </div>
+
+        <!-- JumpSTART Triage Steps -->
+        <div id="jumpstartTriage" class="tab">
+            <h2>تریاژ JumpSTART</h2>
+            <div class="counter" id="jumpstartCasualtyCounter"></div>
+            <div id="jumpstartStep1" class="step">
+                <h3>گام 1: ارزیابی تحرک</h3>
+                <p>آیا کودک می‌تواند راه برود؟</p>
+                <button class="primary-btn" onclick="handleJumpSTARTStep1('yes')">بله</button>
+                <button class="primary-btn" onclick="handleJumpSTARTStep1('no')">خیر</button>
+                <button class="back-btn" onclick="showTab('casualtyType')">بازگشت</button>
+            </div>
+            <div id="jumpstartStep2" class="step" style="display: none;">
+                <h3>گام 2: ارزیابی تنفس</h3>
+                <p>آیا کودک تنفس دارد؟</p>
+                <button class="primary-btn" onclick="handleJumpSTARTStep2('breathing')">بله</button>
+                <button class="primary-btn" onclick="handleJumpSTARTStep2('notBreathing')">خیر</button>
+                <button class="back-btn" onclick="backToStep('jumpstartStep1')">بازگشت</button>
+            </div>
+            <div id="jumpstartStep3" class="step" style="display: none;">
+                <h3>گام 3: تنفس‌های کمکی</h3>
+                <p>پس از باز کردن راه هوایی و دادن 5 تنفس کمکی، آیا تنفس شروع شد؟</p>
+                <button class="primary-btn" onclick="handleJumpSTARTStep3('yes')">بله</button>
+                <button class="primary-btn" onclick="handleJumpSTARTStep3('no')">خیر</button>
+                <button class="back-btn" onclick="backToStep('jumpstartStep2')">بازگشت</button>
+            </div>
+            <div id="jumpstartStep4" class="step" style="display: none;">
+                <h3>گام 4: نرخ تنفس</h3>
+                <p>نرخ تنفس کودک (تعداد تنفس در دقیقه):</p>
+                <input type="number" id="jumpstartRespirationRate" placeholder="تعداد تنفس در دقیقه">
+                <button class="primary-btn" onclick="handleJumpSTARTStep4()">ادامه</button>
+                <button class="back-btn" onclick="backToStep('jumpstartStep3')">بازگشت</button>
+            </div>
+            <div id="jumpstartStep5" class="step" style="display: none;">
+                <h3>گام 5: ارزیابی گردش خون</h3>
+                <p>آیا نبض (ترجیحاً براکیال) وجود دارد؟</p>
+                <button class="primary-btn" onclick="handleJumpSTARTStep5('yes')">بله</button>
+                <button class="primary-btn" onclick="handleJumpSTARTStep5('no')">خیر</button>
+                <button class="back-btn" onclick="backToStep('jumpstartStep4')">بازگشت</button>
+            </div>
+            <div id="jumpstartStep6" class="step" style="display: none;">
+                <h3>گام 6: ارزیابی وضعیت ذهنی (AVPU)</h3>
+                <p>وضعیت ذهنی کودک:</p>
+                <select id="avpu">
+                    <option value="A">هوشیار (Alert)</option>
+                    <option value="V">پاسخ به محرک کلامی (Verbal)</option>
+                    <option value="P">پاسخ به درد (Pain)</option>
+                    <option value="U">بی‌پاسخ (Unresponsive)</option>
+                </select>
+                <button class="primary-btn" onclick="handleJumpSTARTStep6()">ادامه</button>
+                <button class="back-btn" onclick="backToStep('jumpstartStep5')">بازگشت</button>
+            </div>
+            <div id="jumpstartResult" class="result" style="display: none;"></div>
+        </div>
+
+        <!-- History Section -->
+        <div id="history" class="tab">
+            <h2>تاریخچه تریاژ</h2>
+            <button class="primary-btn" onclick="downloadExcel()">دانلود تاریخچه به صورت Excel</button>
+            <button class="back-btn" onclick="showTab('mainMenu')">بازگشت</button>
+            <table class="history-table">
+                <thead>
+                    <tr>
+                        <th>تاریخ و ساعت</th>
+                        <th>نوع تریاژ</th>
+                        <th>نتیجه</th>
+                        <th>نوع حادثه</th>
+                        <th>محل</th>
+                        <th>تعداد مصدومان</th>
+                        <th>نام مامور</th>
+                    </tr>
+                </thead>
+                <tbody id="historyTable"></tbody>
+            </table>
+        </div>
+
+        <!-- Training Section -->
+        <div id="training" class="tab">
+            <h2>آموزش پروتکل‌های تریاژ</h2>
+            <div class="training-content">
+                <h3>پروتکل START (Simple Triage and Rapid Treatment)</h3>
+                <p>این پروتکل برای بزرگسالان طراحی شده و برای ارزیابی سریع مصدومان در حوادث با تعداد زیاد مصدوم (MCI) استفاده می‌شود. مراحل به شرح زیر است:</p>
+                <ul>
+                    <li><strong>گام 1: تحرک</strong>: مصدومانی که می‌توانند راه برود به‌عنوان سبز (Green - Minor) دسته‌بندی می‌شوند.</li>
+                    <li><strong>گام 2: تنفس</strong>: اگر مصدوم تنفس ندارد، راه هوایی باز شود. اگر تنفس شروع نشود، سیاه (Black - Deceased) است.</li>
+                    <li><strong>گام 3: نرخ تنفس</strong>: نرخ تنفس بیش از 30 یا کمتر از 10 در دقیقه → قرمز (Red - Immediate).</li>
+                    <li><strong>گام 4: گردش خون</strong>: نبود نبض رادیال یا پر شدن مویرگی بیش از 2 ثانیه → قرمز.</li>
+                    <li><strong>گام 5: وضعیت ذهنی</strong>: ناتوانی در دنبال کردن دستورات → قرمز؛ در غیر این صورت زرد (Yellow - Delayed).</li>
+                </ul>
+                <h3>پروتکل JumpSTART</h3>
+                <p>این پروتکل برای کودکان (زیر 8 سال) طراحی شده و تفاوت‌هایی با START دارد:</p>
+                <ul>
+                    <li><strong>گام 1: تحرک</strong>: کودکان متحرک → سبز.</li>
+                    <li><strong>گام 2: تنفس</strong>: اگر تنفس ندارند، راه هوایی باز شده و 5 تنفس کمکی داده می‌شود. اگر تنفس شروع نشود → سیاه.</li>
+                    <li><strong>گام 3: نرخ تنفس</strong>: کمتر از 15 یا بیش از 45 تنفس در دقیقه → قرمز.</li>
+                    <li><strong>گام 4: گردش خون</strong>: نبود نبض براکیال → قرمز.</li>
+                    <li><strong>گام 5: وضعیت ذهنی</strong>: بر اساس مقیاس AVPU؛ اگر P یا U باشد → قرمز؛ اگر A یا V باشد → زرد.</li>
+                </ul>
+                <h3>مقایسه START و JumpSTART</h3>
+                <table class="history-table">
+                    <tr><th>معیار</th><th>START</th><th>JumpSTART</th></tr>
+                    <tr><td>گروه هدف</td><td>بزرگسالان</td><td>کودکان</td></tr>
+                    <tr><td>نرخ تنفس نرمال</td><td>10-30</td><td>15-45</td></tr>
+                    <tr><td>نبض</td><td>رادیال</td><td>براکیال</td></tr>
+                    <tr><td>تنفس کمکی</td><td>خیر</td><td>بله (5 تنفس)</td></tr>
+                </table>
+            </div>
+            <button class="back-btn" onclick="showTab('mainMenu')">بازگشت</button>
+        </div>
+    </div>
+
+    <script>
+        let currentUser = null;
+        let currentTriageType = null;
+        let incidentDetails = {};
+        let triageHistory = JSON.parse(localStorage.getItem('triageHistory')) || {};
+        let currentCasualty = 1;
+        let totalCasualties = 0;
+
+        // PWA Install Logic
+        let deferredPrompt;
+        const installBtn = document.getElementById('installBtn');
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            installBtn.classList.remove('hidden');
+        });
+
+        installBtn.addEventListener('click', async () => {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                const { outcome } = await deferredPrompt.userChoice;
+                if (outcome === 'accepted') {
+                    installBtn.classList.add('hidden');
+                }
+                deferredPrompt = null;
+            }
+        });
+
+        window.addEventListener('appinstalled', () => {
+            installBtn.classList.add('hidden');
+        });
+
+        // Register Service Worker
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js')
+                    .then(registration => console.log('SW registered: ', registration))
+                    .catch(registrationError => console.log('SW registration failed: ', registrationError));
+            });
+        }
+
+        // Generate UUID for user
+        function generateUUID() {
+            return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+                const r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
+                return v.toString(16);
+            });
+        }
+
+        // Initialize user
+        if (!localStorage.getItem('currentUser')) {
+            currentUser = { id: generateUUID() };
+            localStorage.setItem('currentUser', JSON.stringify(currentUser));
+        } else {
+            currentUser = JSON.parse(localStorage.getItem('currentUser'));
+        }
+
+        // Show Tab
+        function showTab(tabId) {
+            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            resetTriage();
+        }
+
+        // Back to Step
+        function backToStep(stepId) {
+            document.querySelectorAll('.step').forEach(step => step.style.display = 'none');
+            document.getElementById(stepId).style.display = 'block';
+        }
+
+        // Get Location
+        function getLocation() {
+            const locationInput = document.getElementById('location');
+            const loadingDiv = document.getElementById('locationLoading');
+            const mapPreview = document.getElementById('mapPreview');
+            const mapIframe = document.getElementById('mapIframe');
+            loadingDiv.style.display = 'block';
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    position => {
+                        const { latitude, longitude } = position.coords;
+                        const googleMapsLink = `https://www.google.com/maps?q=${latitude},${longitude}`;
+                        locationInput.value = googleMapsLink;
+                        mapIframe.src = `https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d10000!2d${longitude}!3d${latitude}!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2z${latitude}%2C${longitude}!5e0!3m2!1sen!2s!4v1634567890123`;
+                        mapPreview.style.display = 'block';
+                        loadingDiv.style.display = 'none';
+                    },
+                    error => {
+                        alert('خطا در دریافت موقعیت. لطفاً موقعیت را دستی وارد کنید.');
+                        loadingDiv.style.display = 'none';
+                    }
+                );
+            } else {
+                alert('مرورگر شما از موقعیت‌یابی پشتیبانی نمی‌کند.');
+                loadingDiv.style.display = 'none';
+            }
+        }
+
+        // Update Map Preview
+        function updateMapPreview() {
+            const locationInput = document.getElementById('location').value;
+            const mapPreview = document.getElementById('mapPreview');
+            const mapIframe = document.getElementById('mapIframe');
+            if (locationInput.includes('google.com/maps')) {
+                const match = locationInput.match(/q=([\d.-]+),([\d.-]+)/);
+                if (match) {
+                    const latitude = match[1];
+                    const longitude = match[2];
+                    mapIframe.src = `https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d10000!2d${longitude}!3d${latitude}!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2z${latitude}%2C${longitude}!5e0!3m2!1sen!2s!4v1634567890123`;
+                    mapPreview.style.display = 'block';
+                } else {
+                    mapPreview.style.display = 'none';
+                }
+            } else {
+                mapPreview.style.display = 'none';
+            }
+        }
+
+        // Proceed to Casualty Type
+        function proceedToCasualtyType() {
+            incidentDetails = {
+                officer: document.getElementById('officerName').value.trim(),
+                type: document.getElementById('incidentType').value.trim(),
+                location: document.getElementById('location').value.trim(),
+                casualtyCount: parseInt(document.getElementById('casualtyCount').value.trim()),
+                date: new Date().toLocaleString('fa-IR')
+            };
+            if (!incidentDetails.officer || !incidentDetails.type || !incidentDetails.location || !incidentDetails.casualtyCount) {
+                alert('لطفاً تمام فیلدها را پر کنید.');
+                return;
+            }
+            totalCasualties = incidentDetails.casualtyCount;
+            currentCasualty = 1;
+            updateCasualtyCounter();
+            showTab('casualtyType');
+        }
+
+        // Update Casualty Counter
+        function updateCasualtyCounter() {
+            document.getElementById('casualtyCounter').textContent = `مصدوم ${currentCasualty} از ${totalCasualties}`;
+            document.getElementById('startCasualtyCounter').textContent = `مصدوم ${currentCasualty} از ${totalCasualties}`;
+            document.getElementById('jumpstartCasualtyCounter').textContent = `مصدوم ${currentCasualty} از ${totalCasualties}`;
+        }
+
+        // Start Triage
+        function startTriage(type) {
+            currentTriageType = type;
+            showTab(type === 'START' ? 'startTriage' : 'jumpstartTriage');
+        }
+
+        // Reset Triage
+        function resetTriage() {
+            document.querySelectorAll('.step').forEach(step => step.style.display = 'none');
+            document.querySelectorAll('.result').forEach(result => result.style.display = 'none');
+            if (currentTriageType === 'START') {
+                document.getElementById('startStep1').style.display = 'block';
+            } else if (currentTriageType === 'JumpSTART') {
+                document.getElementById('jumpstartStep1').style.display = 'block';
+            }
+            document.getElementById('respirationRate').value = '';
+            document.getElementById('jumpstartRespirationRate').value = '';
+        }
+
+        // START Triage Logic
+        function handleSTARTStep1(answer) {
+            if (answer === 'yes') {
+                saveTriageResult('START', 'سبز (Green - Minor)');
+                showResult('startResult', 'سبز (Green - Minor)', 'green');
+            } else {
+                document.getElementById('startStep1').style.display = 'none';
+                document.getElementById('startStep2').style.display = 'block';
+            }
+        }
+
+        function handleSTARTStep2(answer) {
+            if (answer === 'notBreathing') {
+                saveTriageResult('START', 'سیاه (Black - Deceased)');
+                showResult('startResult', 'سیاه (Black - Deceased)', 'black');
+            } else {
+                document.getElementById('startStep2').style.display = 'none';
+                document.getElementById('startStep3').style.display = 'block';
+            }
+        }
+
+        function handleSTARTStep3() {
+            const rate = parseInt(document.getElementById('respirationRate').value);
+            if (!rate || isNaN(rate)) {
+                alert('لطفاً نرخ تنفس معتبر وارد کنید.');
+                return;
+            }
+            if (rate < 10 || rate > 30) {
+                saveTriageResult('START', 'قرمز (Red - Immediate)');
+                showResult('startResult', 'قرمز (Red - Immediate)', 'red');
+            } else {
+                document.getElementById('startStep3').style.display = 'none';
+                document.getElementById('startStep4').style.display = 'block';
+            }
+        }
+
+        function handleSTARTStep4(answer) {
+            if (answer === 'no') {
+                saveTriageResult('START', 'قرمز (Red - Immediate)');
+                showResult('startResult', 'قرمز (Red - Immediate)', 'red');
+            } else {
+                document.getElementById('startStep4').style.display = 'none';
+                document.getElementById('startStep5').style.display = 'block';
+            }
+        }
+
+        function handleSTARTStep5(answer) {
+            if (answer === 'no') {
+                saveTriageResult('START', 'قرمز (Red - Immediate)');
+                showResult('startResult', 'قرمز (Red - Immediate)', 'red');
+            } else {
+                saveTriageResult('START', 'زرد (Yellow - Delayed)');
+                showResult('startResult', 'زرد (Yellow - Delayed)', 'yellow');
+            }
+        }
+
+        // JumpSTART Triage Logic
+        function handleJumpSTARTStep1(answer) {
+            if (answer === 'yes') {
+                saveTriageResult('JumpSTART', 'سبز (Green - Minor)');
+                showResult('jumpstartResult', 'سبز (Green - Minor)', 'green');
+            } else {
+                document.getElementById('jumpstartStep1').style.display = 'none';
+                document.getElementById('jumpstartStep2').style.display = 'block';
+            }
+        }
+
+        function handleJumpSTARTStep2(answer) {
+            if (answer === 'breathing') {
+                document.getElementById('jumpstartStep2').style.display = 'none';
+                document.getElementById('jumpstartStep4').style.display = 'block';
+            } else {
+                document.getElementById('jumpstartStep2').style.display = 'none';
+                document.getElementById('jumpstartStep3').style.display = 'block';
+            }
+        }
+
+        function handleJumpSTARTStep3(answer) {
+            if (answer === 'no') {
+                saveTriageResult('JumpSTART', 'سیاه (Black - Deceased)');
+                showResult('jumpstartResult', 'سیاه (Black - Deceased)', 'black');
+            } else {
+                saveTriageResult('JumpSTART', 'قرمز (Red - Immediate)');
+                showResult('jumpstartResult', 'قرمز (Red - Immediate)', 'red');
+            }
+        }
+
+        function handleJumpSTARTStep4() {
+            const rate = parseInt(document.getElementById('jumpstartRespirationRate').value);
+            if (!rate || isNaN(rate)) {
+                alert('لطفاً نرخ تنفس معتبر وارد کنید.');
+                return;
+            }
+            if (rate < 15 || rate > 45) {
+                saveTriageResult('JumpSTART', 'قرمز (Red - Immediate)');
+                showResult('jumpstartResult', 'قرمز (Red - Immediate)', 'red');
+            } else {
+                document.getElementById('jumpstartStep4').style.display = 'none';
+                document.getElementById('jumpstartStep5').style.display = 'block';
+            }
+        }
+
+        function handleJumpSTARTStep5(answer) {
+            if (answer === 'no') {
+                saveTriageResult('JumpSTART', 'قرمز (Red - Immediate)');
+                showResult('jumpstartResult', 'قرمز (Red - Immediate)', 'red');
+            } else {
+                document.getElementById('jumpstartStep5').style.display = 'none';
+                document.getElementById('jumpstartStep6').style.display = 'block';
+            }
+        }
+
+        function handleJumpSTARTStep6() {
+            const avpu = document.getElementById('avpu').value;
+            if (avpu === 'P' || avpu === 'U') {
+                saveTriageResult('JumpSTART', 'قرمز (Red - Immediate)');
+                showResult('jumpstartResult', 'قرمز (Red - Immediate)', 'red');
+            } else {
+                saveTriageResult('JumpSTART', 'زرد (Yellow - Delayed)');
+                showResult('jumpstartResult', 'زرد (Yellow - Delayed)', 'yellow');
+            }
+        }
+
+        // Show Result
+        function showResult(elementId, result, color) {
+            const resultDiv = document.getElementById(elementId);
+            resultDiv.textContent = `نتیجه تریاژ: ${result}`;
+            resultDiv.className = `result ${color}`;
+            resultDiv.style.display = 'block';
+            setTimeout(() => {
+                if (currentCasualty < totalCasualties) {
+                    if (confirm(`مصدوم ${currentCasualty} از ${totalCasualties} ارزیابی شد. آیا می‌خواهید مصدوم بعدی را تریاژ کنید؟`)) {
+                        currentCasualty++;
+                        updateCasualtyCounter();
+                        showTab('casualtyType');
+                    } else {
+                        showTab('mainMenu');
+                    }
+                } else {
+                    alert(`تمامی ${totalCasualties} مصدوم ارزیابی شدند.`);
+                    showTab('mainMenu');
+                }
+            }, 3000);
+        }
+
+        // Save Triage Result
+        function saveTriageResult(type, result) {
+            if (!triageHistory[currentUser.id]) {
+                triageHistory[currentUser.id] = [];
+            }
+            triageHistory[currentUser.id].push({
+                date: incidentDetails.date,
+                type: type,
+                result: result,
+                incidentType: incidentDetails.type,
+                location: incidentDetails.location,
+                casualtyCount: incidentDetails.casualtyCount,
+                officer: incidentDetails.officer,
+                casualtyNumber: currentCasualty
+            });
+            localStorage.setItem('triageHistory', JSON.stringify(triageHistory));
+        }
+
+        // Display History
+        function displayHistory() {
+            const tableBody = document.getElementById('historyTable');
+            tableBody.innerHTML = '';
+            if (triageHistory[currentUser.id]) {
+                triageHistory[currentUser.id].forEach(record => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${record.date}</td>
+                        <td>${record.type} (مصدوم ${record.casualtyNumber})</td>
+                        <td>${record.result}</td>
+                        <td>${record.incidentType}</td>
+                        <td><a href="${record.location}" target="_blank">نمایش در نقشه</a></td>
+                        <td>${record.casualtyCount}</td>
+                        <td>${record.officer}</td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+            }
+        }
+
+        // Download Excel
+        function downloadExcel() {
+            const data = triageHistory[currentUser.id] || [];
+            const worksheet = XLSX.utils.json_to_sheet(data.map(record => ({
+                'تاریخ و ساعت': record.date,
+                'نوع تریاژ': record.type,
+                'شماره مصدوم': record.casualtyNumber,
+                'نتیجه': record.result,
+                'نوع حادثه': record.incidentType,
+                'محل': record.location,
+                'تعداد کل مصدومان': record.casualtyCount,
+                'نام مامور': record.officer
+            })));
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'تاریخچه تریاژ');
+            XLSX.writeFile(workbook, `triage_history_${new Date().toLocaleString('fa-IR').replace(/[/:]/g, '-')}.xlsx`);
+        }
+
+        // Update map preview on location input change
+        document.getElementById('location').addEventListener('input', updateMapPreview);
+    </script>
+</body>
+</html>
